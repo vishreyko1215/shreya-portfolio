@@ -7,62 +7,100 @@ function renderCaseStudyBlock(block) {
   switch (block.block_type) {
     case "text":
       return (
-        <section key={block.id}>
-          <h2>{content.title}</h2>
-          <p>{content.description}</p>
+        <section key={block.id} className="dynamic-block dynamic-block-text">
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
         </section>
       );
 
     case "image":
-      return (
-        <section key={block.id}>
-          <img src={content.imageUrl} alt={content.title || "Project image"} />
-        </section>
-      );
+  return (
+    <section key={block.id} className="dynamic-block dynamic-block-image">
+      {content.title && <h2>{content.title}</h2>}
+      {content.imageUrl && (
+        <div className="case-study-image">
+          <img
+            src={content.imageUrl}
+            alt={content.title || "Project image"}
+          />
+        </div>
+      )}
+    </section>
+  );
 
-    case "gallery":
-      return (
-        <section key={block.id}>
-          <h2>{content.title}</h2>
-          <div>
-            {(content.imageUrls || []).map((url, index) => (
-              <img key={index} src={url} alt={`Gallery ${index + 1}`} />
-            ))}
+    
+case "gallery":
+  return (
+    <section key={block.id} className="dynamic-block dynamic-block-gallery">
+      {content.title && <h2>{content.title}</h2>}
+      <div>
+        {(content.imageUrls || []).map((url, index) => (
+          <div className="case-study-image" key={index}>
+            <img src={url} alt={`Gallery ${index + 1}`} />
           </div>
-        </section>
-      );
+        ))}
+      </div>
+    </section>
+  );
 
-    case "video":
-      return (
-        <section key={block.id}>
+
+    
+case "video":
+  return (
+    <section key={block.id} className="dynamic-block dynamic-block-video">
+      {content.title && <h2>{content.title}</h2>}
+      {content.videoUrl && (
+        <div className="case-study-image dynamic-video-frame">
           <video src={content.videoUrl} controls />
-        </section>
-      );
+        </div>
+      )}
+    </section>
+  );
 
-    case "image-text":
-      return (
-        <section key={block.id}>
-          <h2>{content.title}</h2>
-          <p>{content.description}</p>
-          <img src={content.imageUrl} alt={content.title || "Project image"} />
-        </section>
-      );
 
-    case "before-after":
-      return (
-        <section key={block.id}>
-          <div>
+    
+case "image-text":
+  return (
+    <section key={block.id} className="dynamic-block dynamic-block-image-text">
+      {content.title && <h2>{content.title}</h2>}
+      {content.description && <p>{content.description}</p>}
+      {content.imageUrl && (
+        <div className="case-study-image">
+          <img
+            src={content.imageUrl}
+            alt={content.title || "Project image"}
+          />
+        </div>
+      )}
+    </section>
+  );
+
+
+    
+case "before-after":
+  return (
+    <section key={block.id} className="dynamic-block dynamic-block-before-after">
+      <div>
+        {content.beforeImageUrl && (
+          <div className="case-study-image">
             <img src={content.beforeImageUrl} alt="Before" />
+          </div>
+        )}
+        {content.afterImageUrl && (
+          <div className="case-study-image">
             <img src={content.afterImageUrl} alt="After" />
           </div>
-        </section>
-      );
+        )}
+      </div>
+    </section>
+  );
+
 
     case "feature-cards":
       return (
-        <section key={block.id}>
-          <h2>{content.title}</h2>
-          <p>{content.description}</p>
+        <section key={block.id} className="dynamic-block dynamic-block-feature-cards">
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
           <div>
             {(content.cards || []).map((card, index) => (
               <div key={index}>
@@ -76,10 +114,17 @@ function renderCaseStudyBlock(block) {
 
     case "full-width-banner":
       return (
-        <section key={block.id}>
-          <img src={content.imageUrl} alt={content.title || "Project banner"} />
-          <h2>{content.title}</h2>
-          <p>{content.description}</p>
+        <section key={block.id} className="dynamic-block dynamic-block-full-width-banner">
+          {content.imageUrl && (
+  <div className="case-study-image">
+    <img
+      src={content.imageUrl}
+      alt={content.title || "Project banner"}
+    />
+  </div>
+)}
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
         </section>
       );
 
@@ -87,6 +132,7 @@ function renderCaseStudyBlock(block) {
       return null;
   }
 }
+
 
 function DinePointCaseStudy() {
   

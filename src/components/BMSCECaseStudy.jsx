@@ -1,5 +1,120 @@
 import CaseStudyHero from "./CaseStudyHero";
 import { useEffect, useState } from "react";
+function renderCaseStudyBlock(block) {
+  const content = block.content || {};
+
+  switch (block.block_type) {
+    case "text":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-text">
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
+        </section>
+      );
+
+    case "image":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-image">
+          {content.title && <h2>{content.title}</h2>}
+          {content.imageUrl && (
+            <div className="case-study-image">
+              <img src={content.imageUrl} alt={content.title || "Project image"} />
+            </div>
+          )}
+        </section>
+      );
+
+    case "gallery":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-gallery">
+          {content.title && <h2>{content.title}</h2>}
+          <div>
+            {(content.imageUrls || []).map((url, index) => (
+              <div className="case-study-image" key={index}>
+                <img src={url} alt={`Gallery ${index + 1}`} />
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+
+    case "video":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-video">
+          {content.title && <h2>{content.title}</h2>}
+          {content.videoUrl && (
+            <div className="case-study-image dynamic-video-frame">
+              <video src={content.videoUrl} controls />
+            </div>
+          )}
+        </section>
+      );
+
+    case "image-text":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-image-text">
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
+          {content.imageUrl && (
+            <div className="case-study-image">
+              <img src={content.imageUrl} alt={content.title || "Project image"} />
+            </div>
+          )}
+        </section>
+      );
+
+    case "before-after":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-before-after">
+          <div>
+            {content.beforeImageUrl && (
+              <div className="case-study-image">
+                <img src={content.beforeImageUrl} alt="Before" />
+              </div>
+            )}
+            {content.afterImageUrl && (
+              <div className="case-study-image">
+                <img src={content.afterImageUrl} alt="After" />
+              </div>
+            )}
+          </div>
+        </section>
+      );
+
+    case "feature-cards":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-feature-cards">
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
+          <div>
+            {(content.cards || []).map((card, index) => (
+              <div key={index}>
+                <h3>{card.title}</h3>
+                <p>{card.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+
+    case "full-width-banner":
+      return (
+        <section key={block.id} className="dynamic-block dynamic-block-full-width-banner">
+          {content.imageUrl && (
+            <div className="case-study-image">
+              <img src={content.imageUrl} alt={content.title || "Project banner"} />
+            </div>
+          )}
+          {content.title && <h2>{content.title}</h2>}
+          {content.description && <p>{content.description}</p>}
+        </section>
+      );
+
+    default:
+      return null;
+  }
+}
+
 function BMSCECaseStudy() {
     const [sections, setSections] = useState([]);
   const [sectionsLoading, setSectionsLoading] = useState(true);

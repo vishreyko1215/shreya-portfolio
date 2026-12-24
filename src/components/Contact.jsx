@@ -27,7 +27,7 @@ function Contact() {
 
     try {
       const response = await fetch(
-       "https://shreya-portfolio-mrun.onrender.com/api/contact",
+       `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/contact`,
         {
           method: "POST",
           headers: {

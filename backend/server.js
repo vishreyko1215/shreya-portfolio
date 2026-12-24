@@ -46,6 +46,28 @@ const imageUpload = multer({
   },
 });
 
+const videoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 50 * 1024 * 1024,
+  },
+  fileFilter: (req, file, callback) => {
+    const allowedTypes = [
+      "video/mp4",
+      "video/webm",
+      "video/quicktime",
+    ];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+      return callback(
+        new Error("Only MP4, WebM, and MOV videos are allowed.")
+      );
+    }
+
+    callback(null, true);
+  },
+});
+
 const supabaseStorage = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY,
@@ -602,6 +624,68 @@ app.post(
 
       return res.status(500).json({
         error: "An unexpected image upload error occurred.",
+      });
+    }
+  }
+);
+
+app.post(
+  "/api/admin/upload-video",
+  requireAdmin,
+  (req, res, next) => {
+    videoUpload.single("video")(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          error: err.message || "Video upload failed.",
+        });
+      }
+
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          error: "Please select a video.",
+        });
+      }
+
+      const extensions = {
+        "video/mp4": "mp4",
+        "video/webm": "webm",
+        "video/quicktime": "mov",
+      };
+
+      const filePath = `videos/${randomUUID()}.${extensions[req.file.mimetype]}`;
+
+      const { error } = await supabaseStorage
+        .storage
+        .from("portfolio-media")
+        .upload(filePath, req.file.buffer, {
+          contentType: req.file.mimetype,
+          cacheControl: "3600",
+          upsert: false,
+        });
+
+      if (error) {
+        throw error;
+      }
+
+      const { data } = supabaseStorage
+        .storage
+        .from("portfolio-media")
+        .getPublicUrl(filePath);
+
+      return res.status(201).json({
+        video_url: data.publicUrl,
+        path: filePath,
+      });
+    } catch (error) {
+      console.error("Video upload failed:", error.message);
+
+      return res.status(500).json({
+        error: "Unable to upload video. Please try again.",
       });
     }
   }

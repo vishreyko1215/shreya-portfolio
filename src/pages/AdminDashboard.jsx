@@ -22,6 +22,7 @@ export default function AdminDashboard() {
 const flexibleEditorRef = useRef(null);
   const [projects, setProjects] = useState([]);
   const [form, setForm] = useState(emptyProject);
+  const [editingProjectId, setEditingProjectId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +30,7 @@ const flexibleEditorRef = useRef(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingSectionImages, setUploadingSectionImages] = useState(false);
 const [uploadingBlockImages, setUploadingBlockImages] = useState(false);
+const [uploadingBlockVideo, setUploadingBlockVideo] = useState(false);
   
   const [selectedProjectId, setSelectedProjectId] = useState("");
 const [selectedBlockProjectId, setSelectedBlockProjectId] = useState("");
@@ -534,6 +536,51 @@ async function handleBlockImageUpload(event) {
   }
 }
 
+async function handleBlockVideoUpload(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+
+  if (!file) return;
+
+  if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+    setBlockError("Choose an MP4, WebM, or MOV video.");
+    return;
+  }
+
+  if (file.size > 50 * 1024 * 1024) {
+    setBlockError("Video must be 50 MB or smaller.");
+    return;
+  }
+
+  setUploadingBlockVideo(true);
+  setBlockError("");
+  setBlockMessage("");
+
+  try {
+    const formData = new FormData();
+    formData.append("video", file);
+
+    const result = await apiRequest("/api/admin/upload-video", {
+      method: "POST",
+      body: formData,
+    });
+
+    setBlockForm((current) => ({
+      ...current,
+      content: {
+        ...current.content,
+        videoUrl: result.video_url,
+      },
+    }));
+
+    setBlockMessage("Video uploaded successfully!");
+  } catch (err) {
+    setBlockError(err.message || "Unable to upload video.");
+  } finally {
+    setUploadingBlockVideo(false);
+  }
+}
+
 function removeBlockImage(index) {
   setBlockForm((current) => {
     const imageUrls = [...(current.content.imageUrls || [])];
@@ -571,33 +618,51 @@ function moveBlockImage(index, direction) {
 }
 
   async function handleAddProject(event) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setMessage("");
+  event.preventDefault();
+  setSaving(true);
+  setError("");
+  setMessage("");
 
-    try {
-      const result = await apiRequest("/api/admin/projects", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          technologies: form.technologies
-            .split(",")
-            .map((item) => item.trim())
-            .filter(Boolean),
-          display_order: Number(form.display_order),
-        }),
-      });
+  try {
+    const projectData = {
+      ...form,
+      technologies: form.technologies
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      display_order: Number(form.display_order),
+    };
 
+    const result = await apiRequest(
+      editingProjectId
+        ? `/api/admin/projects/${editingProjectId}`
+        : "/api/admin/projects",
+      {
+        method: editingProjectId ? "PUT" : "POST",
+        body: JSON.stringify(projectData),
+      }
+    );
+
+    if (editingProjectId) {
+      setProjects((current) =>
+        current.map((project) =>
+          project.id === editingProjectId ? result.project : project
+        )
+      );
+      setMessage("Project updated successfully!");
+    } else {
       setProjects((current) => [...current, result.project]);
-      setForm(emptyProject);
       setMessage("Project added successfully!");
-    } catch (err) {
-      setError(err.message || "Unable to add project.");
-    } finally {
-      setSaving(false);
     }
+
+    setEditingProjectId(null);
+    setForm(emptyProject);
+  } catch (err) {
+    setError(err.message || "Unable to save project.");
+  } finally {
+    setSaving(false);
   }
+}
 
   async function handleAddBlock() {
   if (!selectedBlockProjectId) {
@@ -805,6 +870,34 @@ async function handleMoveBlock(block, direction) {
       [name]: type === "checkbox" ? checked : value,
     }));
   }
+
+  function startEditingProject(project) {
+  setEditingProjectId(project.id);
+  setForm({
+    title: project.title || "",
+    description: project.description || "",
+    image_url: project.image_url || "",
+    project_url: project.project_url || "",
+    github_url: project.github_url || "",
+    technologies: Array.isArray(project.technologies)
+      ? project.technologies.join(", ")
+      : "",
+    display_order: project.display_order ?? 0,
+    is_published: Boolean(project.is_published),
+  });
+  setError("");
+  setMessage("");
+  document.getElementById("add-project")?.scrollIntoView({
+    behavior: "smooth",
+  });
+}
+
+function cancelProjectEdit() {
+  setEditingProjectId(null);
+  setForm(emptyProject);
+  setError("");
+  setMessage("");
+}
 
   return (
     <main style={styles.page}>
@@ -1477,50 +1570,87 @@ async function handleMoveBlock(block, direction) {
 )}
 
 {blockForm.block_type === "video" && (
-  <div style={styles.label}>
-    <label htmlFor="block-video-url">Video URL</label>
-    <input
-      id="block-video-url"
-      value={blockForm.content.videoUrl || ""}
-      onChange={(event) =>
-        setBlockForm((current) => ({
-          ...current,
-          content: {
-            ...current.content,
-            videoUrl: event.target.value,
-          },
-        }))
-      }
-      style={styles.input}
-      placeholder="Enter video URL"
-    />
-  </div>
+  <>
+    <div style={styles.label}>
+      <label htmlFor="block-video-upload">Upload Video</label>
+      <input
+        id="block-video-upload"
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime"
+        onChange={handleBlockVideoUpload}
+        style={styles.input}
+        disabled={uploadingBlockVideo}
+      />
+      <p>
+        {uploadingBlockVideo
+          ? "Uploading video..."
+          : "MP4, WebM, or MOV. Maximum size: 50 MB."}
+      </p>
+    </div>
+
+    <div style={styles.label}>
+      <label htmlFor="block-video-url">Video URL</label>
+      <input
+        id="block-video-url"
+        value={blockForm.content.videoUrl || ""}
+        onChange={(event) =>
+          setBlockForm((current) => ({
+            ...current,
+            content: {
+              ...current.content,
+              videoUrl: event.target.value,
+            },
+          }))
+        }
+        style={styles.input}
+        placeholder="Enter video URL or upload a video above"
+      />
+    </div>
+  </>
 )}
 
-{blockForm.block_type === "before-after" && (
+
+    {blockForm.block_type === "before-after" && (
   <>
     <div style={styles.label}>
       <label htmlFor="before-image-upload">Upload Before Image</label>
-<input
-  id="before-image-upload"
-  data-target="beforeImageUrl"
-  type="file"
-  accept="image/png,image/jpeg,image/webp"
-  onChange={handleBlockImageUpload}
-  style={styles.input}
-/>
+      <input
+        id="before-image-upload"
+        data-target="beforeImageUrl"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={handleBlockImageUpload}
+        disabled={uploadingBlockImages}
+        style={styles.input}
+      />
+      {uploadingBlockImages && <p>Uploading before/after image...</p>}
+      {blockForm.content.beforeImageUrl && (
+        <img
+          src={blockForm.content.beforeImageUrl}
+          alt="Before preview"
+          style={styles.imagePreview}
+        />
+      )}
     </div>
 
     <div style={styles.label}>
       <label htmlFor="after-image-upload">Upload After Image</label>
-<input
-  id="after-image-upload"
-  data-target="afterImageUrl"
-  type="file"
-  accept="image/png,image/jpeg,image/webp"
-  onChange={handleBlockImageUpload}
-  style={styles.input}
-/>
+      <input
+        id="after-image-upload"
+        data-target="afterImageUrl"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={handleBlockImageUpload}
+        disabled={uploadingBlockImages}
+        style={styles.input}
+      />
+      {blockForm.content.afterImageUrl && (
+        <img
+          src={blockForm.content.afterImageUrl}
+          alt="After preview"
+          style={styles.imagePreview}
+        />
+      )}
     </div>
   </>
 )}
@@ -1706,7 +1836,7 @@ async function handleMoveBlock(block, direction) {
 
 
       <section id="add-project" style={styles.panel}>
-  <h2>Add a project</h2>
+  <h2>{editingProjectId ? "Edit project" : "Add a project"}</h2>
 
         <form onSubmit={handleAddProject} style={styles.form}>
           <label style={styles.label}>
@@ -1851,8 +1981,22 @@ async function handleMoveBlock(block, direction) {
           </label>
 
           <button type="submit" disabled={saving} style={styles.primaryButton}>
-            {saving ? "Saving..." : "Add project"}
+            {saving
+  ? "Saving..."
+  : editingProjectId
+    ? "Save Changes"
+    : "Add project"}
           </button>
+          {editingProjectId && (
+  <button
+    type="button"
+    onClick={cancelProjectEdit}
+    disabled={saving}
+    style={styles.secondaryButton}
+  >
+    Cancel Edit
+  </button>
+)}
         </form>
       </section>
 
@@ -1871,8 +2015,15 @@ async function handleMoveBlock(block, direction) {
         ) : (
           <div style={styles.projectList}>
             {projects.map((project) => (
-  <article key={project.id} style={styles.project}>
-    <div style={{ flex: 1, minWidth: 0 }}>
+  <article
+  key={project.id}
+  className="admin-project-card"
+  style={styles.project}
+>
+    <div
+  className="admin-project-info"
+  style={{ flex: 1, minWidth: 0 }}
+>
       <h3 style={{ margin: "0 0 8px" }}>{project.title}</h3>
       <p style={styles.description}>{project.description}</p>
       <p style={styles.status}>
@@ -1881,6 +2032,13 @@ async function handleMoveBlock(block, direction) {
         Order {project.display_order}
       </p>
     </div>
+    <button
+  type="button"
+  style={styles.secondaryButton}
+  onClick={() => startEditingProject(project)}
+>
+  Edit
+</button>
 
     <div style={styles.projectActions}>
       <button
